@@ -16,6 +16,14 @@
     "ping_url": "https://cos.ap-tokyo.myqcloud.com"
   },
   {
+    "key": "ap-osaka",
+    "display_name": "Japan (Osaka)",
+    "country": "JP",
+    "location": "Osaka",
+    "geo": "Asia",
+    "ping_url": "https://cos.ap-osaka.myqcloud.com"
+  },
+  {
     "key": "ap-singapore",
     "display_name": "Singapore",
     "country": "SG",
