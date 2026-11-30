@@ -27,6 +27,8 @@
 // Exit 0 always unless the history fetch/parse fails (then non-zero so the
 // workflow surfaces real breakage).
 
+import { pathToFileURL } from 'node:url'
+
 const HISTORY_URL = process.env.HISTORY_URL || 'https://raw.githubusercontent.com/cloudpickr/cloudping.me/status/history.json'
 const FETCH_TIMEOUT_MS = 20000
 
@@ -67,17 +69,20 @@ function mode(nums) {
   return best
 }
 
-function analyze(history) {
+export function analyze(history, nowSec = Math.floor(Date.now() / 1000)) {
   // Group sample counts by origin to derive each origin's "typical" window size.
   const byOrigin = new Map()
   const cells = []
-  // A cell whose newest sample is older than this is treated as RETIRED (a key we
-  // no longer probe — e.g. an old region id left in history after a rename). Such
-  // cells never get new samples, so counting them as "starved" is a false alarm;
-  // they age out of the 7-day window on their own. Live cells get a sample every
-  // ~50 min, so a few hours of silence means the cell is genuinely gone.
+  // A cell whose newest ATTEMPT (success or [ts, -1] failure) is older than this
+  // is treated as RETIRED (a key we no longer probe — e.g. an old region id left
+  // in history after a rename, or a probe_disabled region). Such cells never get
+  // new entries, so counting them as "starved" is a false alarm; they age out on
+  // their own. Live cells get an attempt every ~50 min, so a few hours of silence
+  // means the cell is genuinely gone. A cell that is still attempted but NEVER
+  // succeeds is the worst case (e.g. a vendor's endpoints disappearing) and must
+  // count as starved: requiring a success here once hid a total outage of every
+  // Azure target.
   const RETIRED_AFTER_SEC = 6 * 3600
-  const nowSec = Math.floor(Date.now() / 1000)
   for (const [key, samples] of Object.entries(history)) {
     const parts = key.split('\t')
     if (parts.length !== 3) continue
@@ -86,12 +91,14 @@ function analyze(history) {
     // [ts, -1] sentinels (see probe.yml); they must not count toward a cell's
     // sample total, or a cell that fails every round would look as sampled as a
     // healthy one and never trip the starvation census.
-    const valid = Array.isArray(samples) ? samples.filter((s) => Array.isArray(s) && s.length === 2 && Number.isFinite(s[1]) && s[1] >= 0) : []
-    const n = valid.length
-    const newest = valid.reduce((m, s) => Math.max(m, s[0]), 0)
+    const attempts = Array.isArray(samples) ? samples.filter((s) => Array.isArray(s) && s.length === 2 && Number.isFinite(s[1])) : []
+    const n = attempts.filter((s) => s[1] >= 0).length
+    const newest = attempts.reduce((m, s) => Math.max(m, s[0]), 0)
     // Skip retired cells entirely — they're neither healthy nor a real problem.
-    if (n === 0 || nowSec - newest > RETIRED_AFTER_SEC) continue
+    if (attempts.length === 0 || nowSec - newest > RETIRED_AFTER_SEC) continue
     cells.push({ origin, provider, region, n })
+    // Never-succeeding cells must not drag the origin's typical count toward 0.
+    if (n === 0) continue
     if (!byOrigin.has(origin)) byOrigin.set(origin, [])
     byOrigin.get(origin).push(n)
   }
@@ -166,7 +173,10 @@ async function main() {
   )
 }
 
-main().catch((err) => {
-  console.error(err)
-  process.exit(1)
-})
+// Run only when executed directly (not when imported by the tests).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err) => {
+    console.error(err)
+    process.exit(1)
+  })
+}

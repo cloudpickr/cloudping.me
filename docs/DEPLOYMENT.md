@@ -83,8 +83,8 @@ on 2026-11-28/29 reached 240s or more (504s observed at ~241s); F1 cold starts
 Rollback signal for a concurrency change: a stale/missing column, or three
 consecutive rounds in which the origin's failed-cell ratio exceeds the median of
 the other Azure origins in the same round by more than 15 percentage points. Compare
-against the other origins because all of them share a baseline of unreachable
-targets (about 14.5% on 2026-11-30). Before reverting `eastus2` to 4, check round
+against the other origins so that a target-side outage, which fails the same cells
+from every origin, is not mistaken for a concurrency problem. Before reverting `eastus2` to 4, check round
 duration and 504s: reverting restores the timeout problem.
 
 Same-city overlaps (e.g. Seoul on AWS+GCP+Azure) are kept intentionally as
@@ -162,3 +162,13 @@ PROBE_SECRET=... ./azure/deploy.sh australiacentral ...   # Azure
   ticket to raise the Cloud Build regional quota is optional and no longer required.)
 - **Node runtime**: Node 20 reached EOL; everything is pinned to Node 24
   (`nodejs24.x`, `node:24-slim`, esbuild `--target=node24`).
+
+## Azure target endpoints
+
+Azure regions are measured against
+`https://<region>.handler.control.monitor.azure.com` (Azure Monitor's regional
+control endpoint; any HTTP response counts, normally 404). Until 2026-11-29 they
+used third-party `s8<region>` storage accounts, which disappeared and failed every
+Azure cell. DNS for these names is Traffic Manager based and may fail over to
+another region; `westindia` resolves to `southindia` from public resolvers, so it
+is `probe_disabled` to keep another region's latency out of `/health`.

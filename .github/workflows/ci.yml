@@ -51,7 +51,7 @@ jobs:
           node scripts/check-cloudrun-cost.cjs
 
       - name: Monitor logic tests
-        run: node --test scripts/check-fleet-reachability.test.mjs scripts/check-cn-reachability.test.mjs
+        run: node --test scripts/check-fleet-reachability.test.mjs scripts/check-cn-reachability.test.mjs scripts/check-probe-health.test.mjs
 
       - name: Build
         run: npx next build
