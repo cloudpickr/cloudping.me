@@ -5,7 +5,7 @@
     "country": "HK",
     "location": "Hong Kong",
     "geo": "Asia",
-    "ping_url": "https://s8eastasia.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://eastasia.handler.control.monitor.azure.com"
   },
   {
     "key": "southeastasia",
@@ -13,7 +13,7 @@
     "country": "SG",
     "location": "Singapore",
     "geo": "Asia",
-    "ping_url": "https://s8southeastasia.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://southeastasia.handler.control.monitor.azure.com"
   },
   {
     "key": "australiaeast",
@@ -21,7 +21,7 @@
     "country": "AU",
     "location": "New South Wales",
     "geo": "Oceania",
-    "ping_url": "https://s8australiaeast.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://australiaeast.handler.control.monitor.azure.com"
   },
   {
     "key": "australiasoutheast",
@@ -29,7 +29,7 @@
     "country": "AU",
     "location": "Victoria",
     "geo": "Oceania",
-    "ping_url": "https://s8australiasoutheast.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://australiasoutheast.handler.control.monitor.azure.com"
   },
   {
     "key": "australiacentral",
@@ -37,7 +37,7 @@
     "country": "AU",
     "location": "Canberra",
     "geo": "Oceania",
-    "ping_url": "https://s8australiacentral.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://australiacentral.handler.control.monitor.azure.com"
   },
   {
     "key": "centralindia",
@@ -45,7 +45,7 @@
     "country": "IN",
     "location": "Pune",
     "geo": "Asia",
-    "ping_url": "https://s8centralindia.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://centralindia.handler.control.monitor.azure.com"
   },
   {
     "key": "southindia",
@@ -53,7 +53,7 @@
     "country": "IN",
     "location": "Chennai",
     "geo": "Asia",
-    "ping_url": "https://s8southindia.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://southindia.handler.control.monitor.azure.com"
   },
   {
     "key": "indiasouthcentral",
@@ -61,7 +61,7 @@
     "country": "IN",
     "location": "Hyderabad",
     "geo": "Asia",
-    "ping_url": "https://s8indiasouthcentral.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://indiasouthcentral.handler.control.monitor.azure.com"
   },
   {
     "key": "westindia",
@@ -69,7 +69,9 @@
     "country": "IN",
     "location": "Mumbai",
     "geo": "Asia",
-    "ping_url": "https://s8westindia.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://westindia.handler.control.monitor.azure.com",
+    "disabled": true,
+    "disabled_reason": "No endpoint of its own since 2026-11-29: the regional name resolves to southindia"
   },
   {
     "key": "japaneast",
@@ -77,7 +79,7 @@
     "country": "JP",
     "location": "Tokyo",
     "geo": "Asia",
-    "ping_url": "https://s8japaneast.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://japaneast.handler.control.monitor.azure.com"
   },
   {
     "key": "japanwest",
@@ -85,7 +87,7 @@
     "country": "JP",
     "location": "Osaka",
     "geo": "Asia",
-    "ping_url": "https://s8japanwest.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://japanwest.handler.control.monitor.azure.com"
   },
   {
     "key": "koreacentral",
@@ -93,7 +95,7 @@
     "country": "KR",
     "location": "Seoul",
     "geo": "Asia",
-    "ping_url": "https://s8koreacentral.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://koreacentral.handler.control.monitor.azure.com"
   },
   {
     "key": "koreasouth",
@@ -101,7 +103,7 @@
     "country": "KR",
     "location": "Busan",
     "geo": "Asia",
-    "ping_url": "https://s8koreasouth.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://koreasouth.handler.control.monitor.azure.com"
   },
   {
     "key": "indonesiacentral",
@@ -109,7 +111,7 @@
     "country": "ID",
     "location": "Jakarta",
     "geo": "Asia",
-    "ping_url": "https://s8indonesiacentral.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://indonesiacentral.handler.control.monitor.azure.com"
   },
   {
     "key": "malaysiawest",
@@ -117,7 +119,7 @@
     "country": "MY",
     "location": "Kuala Lumpur",
     "geo": "Asia",
-    "ping_url": "https://s8malaysiawest.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://malaysiawest.handler.control.monitor.azure.com"
   },
   {
     "key": "northeurope",
@@ -125,7 +127,7 @@
     "country": "IE",
     "location": "Dublin",
     "geo": "Europe",
-    "ping_url": "https://s8northeurope.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://northeurope.handler.control.monitor.azure.com"
   },
   {
     "key": "westeurope",
@@ -133,7 +135,7 @@
     "country": "NL",
     "location": "Amsterdam",
     "geo": "Europe",
-    "ping_url": "https://s8westeurope.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://westeurope.handler.control.monitor.azure.com"
   },
   {
     "key": "francecentral",
@@ -141,7 +143,7 @@
     "country": "FR",
     "location": "Paris",
     "geo": "Europe",
-    "ping_url": "https://s8francecentral.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://francecentral.handler.control.monitor.azure.com"
   },
   {
     "key": "uksouth",
@@ -149,7 +151,7 @@
     "country": "UK",
     "location": "London",
     "geo": "Europe",
-    "ping_url": "https://s8uksouth.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://uksouth.handler.control.monitor.azure.com"
   },
   {
     "key": "ukwest",
@@ -157,7 +159,7 @@
     "country": "UK",
     "location": "Cardiff",
     "geo": "Europe",
-    "ping_url": "https://s8ukwest.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://ukwest.handler.control.monitor.azure.com"
   },
   {
     "key": "germanywestcentral",
@@ -165,7 +167,7 @@
     "country": "DE",
     "location": "Frankfurt",
     "geo": "Europe",
-    "ping_url": "https://s8germanywestcentral.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://germanywestcentral.handler.control.monitor.azure.com"
   },
   {
     "key": "swedencentral",
@@ -173,7 +175,7 @@
     "country": "SE",
     "location": "Gävle",
     "geo": "Europe",
-    "ping_url": "https://s8swedencentral.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://swedencentral.handler.control.monitor.azure.com"
   },
   {
     "key": "norwayeast",
@@ -181,7 +183,7 @@
     "country": "NO",
     "location": "Oslo",
     "geo": "Europe",
-    "ping_url": "https://s8norwayeast.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://norwayeast.handler.control.monitor.azure.com"
   },
   {
     "key": "polandcentral",
@@ -189,7 +191,7 @@
     "country": "PL",
     "location": "Warsaw",
     "geo": "Europe",
-    "ping_url": "https://s8polandcentral.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://polandcentral.handler.control.monitor.azure.com"
   },
   {
     "key": "italynorth",
@@ -197,7 +199,7 @@
     "country": "IT",
     "location": "Milan",
     "geo": "Europe",
-    "ping_url": "https://s8italynorth.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://italynorth.handler.control.monitor.azure.com"
   },
   {
     "key": "spaincentral",
@@ -205,7 +207,7 @@
     "country": "ES",
     "location": "Madrid",
     "geo": "Europe",
-    "ping_url": "https://s8spaincentral.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://spaincentral.handler.control.monitor.azure.com"
   },
   {
     "key": "austriaeast",
@@ -213,7 +215,7 @@
     "country": "AT",
     "location": "Vienna",
     "geo": "Europe",
-    "ping_url": "https://s8austriaeast.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://austriaeast.handler.control.monitor.azure.com"
   },
   {
     "key": "denmarkeast",
@@ -221,7 +223,7 @@
     "country": "DK",
     "location": "Copenhagen",
     "geo": "Europe",
-    "ping_url": "https://s8denmarkeast.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://denmarkeast.handler.control.monitor.azure.com"
   },
   {
     "key": "switzerlandnorth",
@@ -229,7 +231,7 @@
     "country": "CH",
     "location": "Zürich",
     "geo": "Europe",
-    "ping_url": "https://s8switzerlandnorth.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://switzerlandnorth.handler.control.monitor.azure.com"
   },
   {
     "key": "eastus",
@@ -237,7 +239,7 @@
     "country": "US",
     "location": "Virginia",
     "geo": "North America",
-    "ping_url": "https://s8eastus.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://eastus.handler.control.monitor.azure.com"
   },
   {
     "key": "eastus2",
@@ -245,7 +247,7 @@
     "country": "US",
     "location": "Virginia",
     "geo": "North America",
-    "ping_url": "https://s8eastus2.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://eastus2.handler.control.monitor.azure.com"
   },
   {
     "key": "centralus",
@@ -253,7 +255,7 @@
     "country": "US",
     "location": "Iowa",
     "geo": "North America",
-    "ping_url": "https://s8centralus.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://centralus.handler.control.monitor.azure.com"
   },
   {
     "key": "northcentralus",
@@ -261,7 +263,7 @@
     "country": "US",
     "location": "Illinois",
     "geo": "North America",
-    "ping_url": "https://s8northcentralus.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://northcentralus.handler.control.monitor.azure.com"
   },
   {
     "key": "southcentralus",
@@ -269,7 +271,7 @@
     "country": "US",
     "location": "Texas",
     "geo": "North America",
-    "ping_url": "https://s8southcentralus.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://southcentralus.handler.control.monitor.azure.com"
   },
   {
     "key": "westus",
@@ -277,7 +279,7 @@
     "country": "US",
     "location": "California",
     "geo": "North America",
-    "ping_url": "https://s8westus.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://westus.handler.control.monitor.azure.com"
   },
   {
     "key": "westus2",
@@ -285,7 +287,7 @@
     "country": "US",
     "location": "Washington",
     "geo": "North America",
-    "ping_url": "https://s8westus2.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://westus2.handler.control.monitor.azure.com"
   },
   {
     "key": "westus3",
@@ -293,7 +295,7 @@
     "country": "US",
     "location": "Phoenix",
     "geo": "North America",
-    "ping_url": "https://s8westus3.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://westus3.handler.control.monitor.azure.com"
   },
   {
     "key": "westcentralus",
@@ -301,7 +303,7 @@
     "country": "US",
     "location": "Wyoming",
     "geo": "North America",
-    "ping_url": "https://s8westcentralus.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://westcentralus.handler.control.monitor.azure.com"
   },
   {
     "key": "canadacentral",
@@ -309,7 +311,7 @@
     "country": "CA",
     "location": "Toronto",
     "geo": "North America",
-    "ping_url": "https://s8canadacentral.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://canadacentral.handler.control.monitor.azure.com"
   },
   {
     "key": "canadaeast",
@@ -317,7 +319,7 @@
     "country": "CA",
     "location": "Quebec",
     "geo": "North America",
-    "ping_url": "https://s8canadaeast.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://canadaeast.handler.control.monitor.azure.com"
   },
   {
     "key": "mexicocentral",
@@ -325,7 +327,7 @@
     "country": "MX",
     "location": "Querétaro",
     "geo": "North America",
-    "ping_url": "https://s8mexicocentral.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://mexicocentral.handler.control.monitor.azure.com"
   },
   {
     "key": "brazilsouth",
@@ -333,7 +335,7 @@
     "country": "BR",
     "location": "Sao Paulo",
     "geo": "South America",
-    "ping_url": "https://s8brazilsouth.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://brazilsouth.handler.control.monitor.azure.com"
   },
   {
     "key": "chilecentral",
@@ -341,7 +343,7 @@
     "country": "CL",
     "location": "Santiago",
     "geo": "South America",
-    "ping_url": "https://s8chilecentral.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://chilecentral.handler.control.monitor.azure.com"
   },
   {
     "key": "southafricanorth",
@@ -349,7 +351,7 @@
     "country": "ZA",
     "location": "Johannesburg",
     "geo": "Africa",
-    "ping_url": "https://s8southafricanorth.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://southafricanorth.handler.control.monitor.azure.com"
   },
   {
     "key": "uaenorth",
@@ -357,7 +359,7 @@
     "country": "AE",
     "location": "Dubai",
     "geo": "Middle East",
-    "ping_url": "https://s8uaenorth.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://uaenorth.handler.control.monitor.azure.com"
   },
   {
     "key": "qatarcentral",
@@ -365,7 +367,7 @@
     "country": "QA",
     "location": "Doha",
     "geo": "Middle East",
-    "ping_url": "https://s8qatarcentral.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://qatarcentral.handler.control.monitor.azure.com"
   },
   {
     "key": "israelcentral",
@@ -373,7 +375,7 @@
     "country": "IL",
     "location": "Israel",
     "geo": "Middle East",
-    "ping_url": "https://s8israelcentral.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://israelcentral.handler.control.monitor.azure.com"
   },
   {
     "key": "newzealandnorth",
@@ -381,7 +383,7 @@
     "country": "NZ",
     "location": "Auckland",
     "geo": "Oceania",
-    "ping_url": "https://s8newzealandnorth.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://newzealandnorth.handler.control.monitor.azure.com"
   },
   {
     "key": "belgiumcentral",
@@ -389,6 +391,6 @@
     "country": "BE",
     "location": "Brussels",
     "geo": "Europe",
-    "ping_url": "https://s8belgiumcentral.blob.core.windows.net/public/latency-test.json"
+    "ping_url": "https://belgiumcentral.handler.control.monitor.azure.com"
   }
 ]
