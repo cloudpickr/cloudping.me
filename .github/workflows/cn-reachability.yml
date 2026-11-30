@@ -148,7 +148,7 @@ jobs:
               L.append(f"### Trigger T2 — an origin STOPPED self-healing")
               for s in d["stuck"]:
                   L.append(f"- `{s['origin']}`: mainland all-failed (HK healthy) for {s['streak']} consecutive rounds "
-                           f"(threshold {d['stuckThreshold']}); latest {s['lastAt']}.")
+                           f"(threshold {s['threshold']}); latest {s['lastAt']}.")
               L.append("")
           L.append("### Per-origin over the window")
           for o in d["perOrigin"]:
