@@ -1,29 +1,27 @@
-// Daily probe-health census: reads the public 7-day history and flags target
-// cells that are collecting far fewer samples than their peers — i.e. the probe
-// reaches most targets fine but a subset is intermittently missing.
+// Daily probe-health census: reads the public history and flags target cells that
+// are collecting far fewer successful samples than their peers, from a few
+// intermittently missing cells up to a whole provider or origin going dark.
 //
-// WHY: a full census (this session) found that a data/config mistake — pointing
-// Linode object-storage probes at the bucket-list root '/' — silently dropped
-// samples for 22 cells while everything else looked fine. That kind of regression
-// doesn't fail CI and isn't visible without aggregating the history. This runs
-// daily and, when a cohort of cells is unhealthy, opens (or refreshes) ONE
-// tracking issue for a human to diagnose. It never edits data or config.
+// WHY: a data/config mistake — pointing Linode object-storage probes at the
+// bucket-list root '/' — silently dropped samples for 22 cells while everything
+// else looked fine, and on 2026-11-29 every Azure target stopped resolving. Neither
+// fails CI or is visible without aggregating the history. This runs daily and opens
+// (or refreshes) ONE tracking issue for a human to diagnose. It never edits data or
+// config.
 //
 // DATA SOURCE: the public status branch history.json (no AWS creds needed).
 // It stores per cell (keyed origin\tprovider\tregion) a 24h window of samples:
-// successful rounds as [ts, ms] and failed attempts as [ts, -1] sentinels. This
-// census counts SUCCESSFUL samples only (ms >= 0); a healthy cell accrues ~48
-// successes over the 7-day window (one per 30-min round).
+// successful rounds as [ts, ms] and failed attempts as [ts, -1] sentinels, about
+// 29 per cell at the 50-min cadence. Only SUCCESSFUL samples (ms >= 0) count.
 //
-// METHOD: per origin, the typical (modal) sample count is the "expected" number
-// for that origin's window. A cell is "starved" if it has < STARVED_FRACTION of
-// that typical count. We then group starved cells by provider and by whole
-// endpoint host, because a real regression shows up as a COHORT (many cells of
-// one provider/host), not one-off noise. Single scattered starved cells (normal
-// transient loss) are reported as a count but don't, by themselves, open an issue.
+// METHOD: per origin, the typical (modal) success count over cells that succeeded
+// at all is the "expected" number. A cell is "starved" if it has < STARVED_FRACTION
+// of that count (including zero). Starved cells are grouped by provider, because a
+// real regression shows up as a COHORT, not one-off noise. An origin whose cells
+// all fail is reported separately. Scattered starved cells don't open an issue.
 //
 // OUTPUT: --json prints a machine summary the workflow uses to decide whether to
-// open an issue (hasProblem = any provider/host cohort above the alert threshold).
+// open an issue (hasProblem = a provider cohort or a whole origin is unhealthy).
 // Exit 0 always unless the history fetch/parse fails (then non-zero so the
 // workflow surfaces real breakage).
 
@@ -103,6 +101,17 @@ export function analyze(history, nowSec = Math.floor(Date.now() / 1000)) {
     byOrigin.get(origin).push(n)
   }
 
+  // An origin whose attempted cells ALL never succeed has no typical count and
+  // spreads thinly across provider cohorts, so report it on its own.
+  const originCells = new Map()
+  for (const c of cells) {
+    const o = originCells.get(c.origin) || { total: 0, dead: 0 }
+    o.total++
+    if (c.n === 0) o.dead++
+    originCells.set(c.origin, o)
+  }
+  const deadOrigins = [...originCells].filter(([, o]) => o.total >= COHORT_MIN_CELLS && o.dead === o.total).map(([origin, o]) => ({ origin, cells: o.total }))
+
   const typicalByOrigin = new Map()
   for (const [origin, ns] of byOrigin) typicalByOrigin.set(origin, mode(ns))
 
@@ -144,7 +153,8 @@ export function analyze(history, nowSec = Math.floor(Date.now() / 1000)) {
     totalCells: cells.length,
     totalStarved: starved.length,
     cohorts,
-    hasProblem: cohorts.some((c) => c.flagged),
+    deadOrigins,
+    hasProblem: deadOrigins.length > 0 || cohorts.some((c) => c.flagged),
   }
 }
 
@@ -166,9 +176,10 @@ async function main() {
     console.log(`${flag} ${c.provider}: ${c.starvedCells}/${c.totalCells} cells starved (${(c.fraction * 100).toFixed(0)}%)`)
     if (c.flagged) for (const e of c.examples) console.log(`    - ${e}`)
   }
+  for (const o of result.deadOrigins) console.log(`⚠️  ORIGIN ${o.origin}: all ${o.cells} attempted cells never succeeded`)
   console.log(
     result.hasProblem
-      ? '\nAt least one provider cohort is unhealthy — a human should diagnose (endpoint/config/rate-limit).'
+      ? '\nA provider cohort or a whole origin is unhealthy — a human should diagnose (endpoint/config/rate-limit).'
       : '\nNo unhealthy cohort. Scattered starved cells (if any) are normal transient loss.'
   )
 }

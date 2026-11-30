@@ -70,7 +70,8 @@
     "location": "Mumbai",
     "geo": "Asia",
     "ping_url": "https://westindia.handler.control.monitor.azure.com",
-    "probe_disabled": true
+    "disabled": true,
+    "disabled_reason": "No endpoint of its own since 2026-11-29: the regional name resolves to southindia"
   },
   {
     "key": "japaneast",

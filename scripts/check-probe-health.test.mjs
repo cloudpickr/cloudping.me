@@ -41,3 +41,15 @@ test('healthy providers and scattered loss stay quiet', () => {
   assert.equal(analyze(history(49, samples(28)), NOW).hasProblem, false)
   assert.equal(analyze(history(3, samples(0, 28)), NOW).hasProblem, false)
 })
+
+test('a whole origin that never succeeds is reported even with healthy peers', () => {
+  const h = history(0, [])
+  for (let i = 0; i < 12; i++) h[`o2\taws\tr${i}`] = samples(0, 28)
+  const r = analyze(h, NOW)
+  assert.deepEqual(r.deadOrigins, [{ origin: 'o2', cells: 12 }])
+  assert.equal(r.hasProblem, true)
+})
+
+test('an origin with some successes is not reported as dead', () => {
+  assert.deepEqual(analyze(history(3, samples(0, 28)), NOW).deadOrigins, [])
+})

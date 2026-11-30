@@ -171,4 +171,9 @@ control endpoint; any HTTP response counts, normally 404). Until 2026-11-29 they
 used third-party `s8<region>` storage accounts, which disappeared and failed every
 Azure cell. DNS for these names is Traffic Manager based and may fail over to
 another region; `westindia` resolves to `southindia` from public resolvers, so it
-is `probe_disabled` to keep another region's latency out of `/health`.
+is `disabled` (hidden in the browser test and `/health`) to keep another region's
+latency from being shown as Mumbai. The West India probe origin is unaffected.
+
+Known limitation: some blocker lists (AdGuard Tracking Protection,
+`||monitor.azure.com^`) block this domain, so those visitors see no Azure results
+in the browser test. Server-side `/health` is unaffected.

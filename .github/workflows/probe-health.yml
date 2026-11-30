@@ -1,16 +1,15 @@
 name: Probe health
 
-# Daily census of the public 7-day probe history to catch a class of silent
-# regression that CI can't: the probe still runs and most cells look fine, but a
-# COHORT of targets (one provider / one endpoint host) is intermittently missing
-# samples — e.g. a data/config mistake that points a vendor's probes at a slow or
-# wrong path. It reads only the public status-branch history.json (no cloud creds)
-# and, when a provider cohort is unhealthy, opens or refreshes ONE tracking issue.
-# It never edits data or config — a human diagnoses and fixes. Healthy days are
-# silent.
+# Daily census of the public probe history to catch silent breakage that CI can't:
+# the probe still runs, but a COHORT of targets (one provider) or a whole origin
+# collects few or no successful samples — e.g. a wrong probe path, rate limiting,
+# or a vendor's endpoints disappearing. It reads only the public status-branch
+# history.json (no cloud creds) and, when something is unhealthy, opens or
+# refreshes ONE tracking issue. It never edits data or config — a human diagnoses
+# and fixes. Healthy days are silent.
 #
-# Retired region keys (old ids left in history after a rename) are ignored, so a
-# just-fixed migration heals on its own here once fresh samples arrive.
+# Cells no longer attempted at all (old ids left after a rename, disabled regions)
+# are ignored, so a just-shipped fix heals on its own once fresh samples arrive.
 #
 # Public repo => Actions minutes are free.
 
@@ -57,12 +56,12 @@ jobs:
           body="$(python3 - <<'PY'
           import json
           d = json.load(open("/tmp/probe-health.json"))
-          L = ["A daily census of the 7-day probe history found a provider **cohort** collecting",
-               "far fewer samples than its peers — the probe reaches most targets, but many cells",
-               "of one provider are intermittently missing. This is usually an endpoint/config",
-               "issue (wrong path, heavy operation, rate-limit), not transient loss.", "",
-               "These are **candidates to diagnose**, not auto-fixes. Retired region keys are",
-               "already excluded, so a just-shipped fix will clear on its own once fresh samples land.", "",
+          L = ["A daily census of the probe history found targets collecting far fewer successful",
+               "samples than their peers (possibly none at all): a provider **cohort** or a whole",
+               "**origin** is unhealthy. Usual causes are an endpoint/config problem (removed or",
+               "wrong URL, heavy operation, rate-limit) or a broken origin, not transient loss.", "",
+               "These are **candidates to diagnose**, not auto-fixes. Cells no longer attempted are",
+               "already excluded, so a just-shipped fix clears on its own once fresh samples land.", "",
                f"_Generated {d['generatedAt']} by `.github/workflows/probe-health.yml`._",
                f"_Census: {d['totalCells']} live cells, {d['totalStarved']} starved._", ""]
           for c in d["cohorts"]:
@@ -72,7 +71,10 @@ jobs:
               for e in c["examples"]:
                   L.append(f"- {e}")
               L.append("")
-          L.append("Sample counts shown as (actual / origin-typical) out of a ~48-per-week window.")
+          for o in d.get("deadOrigins") or []:
+              L.append(f"### origin {o['origin']} — all {o['cells']} attempted cells never succeeded")
+              L.append("")
+          L.append("Sample counts are successful samples as (actual / origin-typical) in a 24h window.")
           print("\n".join(L))
           PY
           )"
