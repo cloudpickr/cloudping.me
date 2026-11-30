@@ -18,8 +18,8 @@ import { runProbe } from '../src/fns/probe-server'
 // observed HTTP 504 at ~241s), and F1 cold starts (63-108s in container logs) are
 // a likely contributor. Rollback criteria: docs/DEPLOYMENT.md.
 // PROBE_CONCURRENCY still overrides either default for operator A/B tests. Neither
-// value enforces a hard socket ceiling, and the 270s workflow caller budget remains
-// the adoption guardrail.
+// value enforces a hard socket ceiling; the ~240s App Service front-end limit
+// (below the 270s workflow caller budget) is the adoption guardrail.
 //
 // F1 apps are public, so auth is purely app-level: the GitHub Actions workflow
 // sends the PROBE_SECRET as `Authorization: Bearer`. (X-Probe-Secret is also
