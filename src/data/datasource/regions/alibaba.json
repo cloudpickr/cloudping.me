@@ -232,6 +232,14 @@
     "ping_url": "https://oss-eu-west-2.aliyuncs.com"
   },
   {
+    "key": "eu-west-3",
+    "display_name": "Netherlands (Amsterdam)",
+    "country": "NL",
+    "location": "Amsterdam",
+    "geo": "Europe",
+    "ping_url": "https://oss-eu-west-3.aliyuncs.com"
+  },
+  {
     "key": "me-central-1",
     "display_name": "Saudi Arabia (Riyadh - Partner Region)",
     "country": "SA",
