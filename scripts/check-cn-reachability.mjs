@@ -45,7 +45,7 @@ const FETCH_TIMEOUT_MS = 20000
 
 // Rolling window for both the state log and the frequency trigger.
 const WINDOW_HOURS = 48
-// T1: flag if the mainland-blackhole rate across all APAC-origin observations in
+// T1: flag if the mainland-blackhole rate across all AWS-origin observations in
 // the window is at or above this. ~20% is the observed baseline, so the alert
 // threshold is set well above it to catch a genuine WORSENING, not the norm.
 const FREQ_ALERT = 0.4
@@ -58,8 +58,18 @@ const COHORT_PREFIXES = ['aws-']
 // T2: flag if a single origin's mainland is all-failed (HK healthy) for at least
 // this many CONSECUTIVE observed rounds — the "stopped self-healing" signal.
 const STUCK_CONSECUTIVE = 4
+// Asian AWS origins whose intermittent mainland blackhole was reassessed and
+// ACCEPTED (issue #137: no static egress IP). They routinely run 4-7 round
+// streaks (longest observed 7), so the default T2 kept re-filing a condition we
+// already accept (#145). They still trip T2 on a much longer streak (12 rounds,
+// ~10h at the 50-min cadence) so a genuinely permanent block is not silenced —
+// T1 can't be relied on for that: its rate is over ALL AWS origins (~8%).
+// Every other origin keeps the default, which also catches spread to US/EU.
+const ACCEPTED_ORIGINS = new Set(['aws-ap-northeast-1', 'aws-ap-northeast-2', 'aws-ap-southeast-1'])
+const ACCEPTED_STUCK_CONSECUTIVE = 12
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 
 async function getJson(url) {
   const controller = new AbortController()
@@ -130,7 +140,7 @@ function loadState() {
   }
 }
 
-function evaluate(entries) {
+export function evaluate(entries) {
   const cutoff = Date.now() - WINDOW_HOURS * 3600 * 1000
   const win = entries.filter((e) => typeof e.ts === 'number' && e.ts >= cutoff)
 
@@ -162,7 +172,8 @@ function evaluate(entries) {
       if (e.blackhole) streak++
       else break
     }
-    if (streak >= STUCK_CONSECUTIVE) stuck.push({ origin, streak, lastAt: list[0].at })
+    const threshold = ACCEPTED_ORIGINS.has(origin) ? ACCEPTED_STUCK_CONSECUTIVE : STUCK_CONSECUTIVE
+    if (streak >= threshold) stuck.push({ origin, streak, threshold, lastAt: list[0].at })
   }
 
   // Per-origin rate breakdown for the issue body.
@@ -232,7 +243,7 @@ async function main() {
   }
   if (result.stuck.length) {
     console.log('\n⚠️  STUCK origins (mainland all-failed, HK healthy, consecutive):')
-    for (const s of result.stuck) console.log(`    - ${s.origin}: ${s.streak} rounds, latest ${s.lastAt}`)
+    for (const s of result.stuck) console.log(`    - ${s.origin}: ${s.streak} rounds (threshold ${s.threshold}), latest ${s.lastAt}`)
   }
   if (result.freqFlagged) {
     console.log(`\n⚠️  FREQUENCY: ${(result.rate * 100).toFixed(0)}% >= ${(result.freqThreshold * 100).toFixed(0)}% over ${result.windowHours}h`)
@@ -244,7 +255,10 @@ async function main() {
   )
 }
 
-main().catch((err) => {
-  console.error(err)
-  process.exit(1)
-})
+// Run only when executed directly (not when imported by the tests).
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err) => {
+    console.error(err)
+    process.exit(1)
+  })
+}
