@@ -72,13 +72,20 @@ Result: one place (`.github/workflows/`), one auth model (OIDC), $0.
 
 Azure F1 concurrency is tuned only where production failure blocks justify it.
 `israelcentral`, `koreacentral`, `southeastasia`, and `westindia`
-run at 4; the other Azure origins run at 8. West India has the least caller
-headroom (observed 204–232s versus the 270s limit), so a stale/missing column or
-three consecutive rounds above 15% failures is the rollback signal.
+run at 4; the other Azure origins run at 8. The effective limit is the App Service
+front-end timeout (~240s on Linux, HTTP 504), which is below the workflow's 270s
+`curl --max-time`. West India has the least headroom (observed 204–232s).
 
-`eastus2` returned to 8: at 4 its rounds took ~190s and, with occasional F1 cold
-starts, exceeded the App Service front-end limit (~230s, below the 270s caller
-limit), producing HTTP 504. The same rollback signal applies.
+`eastus2` returned to 8: at 4 its latest round took ~190s and 17 of 58 requests
+on 2026-11-28/29 reached 240s or more (504s observed at ~241s); F1 cold starts
+(63–108s) are a likely contributor.
+
+Rollback signal for a concurrency change: a stale/missing column, or three
+consecutive rounds in which the origin's failed-cell ratio exceeds the median of
+the other Azure origins in the same round by more than 15 percentage points. Compare
+against the other origins because all of them share a baseline of unreachable
+targets (about 14.5% on 2026-11-30). Before reverting `eastus2` to 4, check round
+duration and 504s: reverting restores the timeout problem.
 
 Same-city overlaps (e.g. Seoul on AWS+GCP+Azure) are kept intentionally as
 cross-cloud backbone comparisons.

@@ -13,9 +13,10 @@ import { runProbe } from '../src/fns/probe-server'
 // Azure origins default to concurrency 8 (matching AWS Lambda). Origins that
 // reproduced large provider-independent failure blocks use a targeted free-tier
 // experiment at concurrency 4, while the other Azure origins remain controls at 8.
-// East US 2 left the experiment: at 4 its rounds (~190s) plus occasional F1 cold
-// starts exceeded the ~230s App Service front-end limit (HTTP 504, ~29% of rounds
-// on 2026-11-28/29). Revert if it shows >15% failed cells for 3 consecutive rounds.
+// East US 2 left the experiment: at 4 its latest round took ~190s, 17 of 58
+// requests took >=240s on 2026-11-28/29 (the Linux App Service front-end limit;
+// observed HTTP 504 at ~241s), and F1 cold starts (63-108s in container logs) are
+// a likely contributor. Rollback criteria: docs/DEPLOYMENT.md.
 // PROBE_CONCURRENCY still overrides either default for operator A/B tests. Neither
 // value enforces a hard socket ceiling, and the 270s workflow caller budget remains
 // the adoption guardrail.
