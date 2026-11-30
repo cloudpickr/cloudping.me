@@ -172,7 +172,9 @@ used third-party `s8<region>` storage accounts, which disappeared and failed eve
 Azure cell. DNS for these names is Traffic Manager based and may fail over to
 another region; `westindia` resolves to `southindia` from public resolvers, so it
 is `disabled` (hidden in the browser test and `/health`) to keep another region's
-latency from being shown as Mumbai. The West India probe origin is unaffected.
+latency from being shown as Mumbai. The West India probe origin still runs, but it
+no longer has a same-region (self) cell, so it reports no self-probe reading and
+skips the same-country re-measure pass for cells above the near threshold.
 
 Known limitation: some blocker lists (AdGuard Tracking Protection,
 `||monitor.azure.com^`) block this domain, so those visitors see no Azure results
