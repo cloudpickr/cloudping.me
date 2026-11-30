@@ -13,6 +13,9 @@ import { runProbe } from '../src/fns/probe-server'
 // Azure origins default to concurrency 8 (matching AWS Lambda). Origins that
 // reproduced large provider-independent failure blocks use a targeted free-tier
 // experiment at concurrency 4, while the other Azure origins remain controls at 8.
+// East US 2 left the experiment: at 4 its rounds (~190s) plus occasional F1 cold
+// starts exceeded the ~230s App Service front-end limit (HTTP 504, ~29% of rounds
+// on 2026-11-28/29). Revert if it shows >15% failed cells for 3 consecutive rounds.
 // PROBE_CONCURRENCY still overrides either default for operator A/B tests. Neither
 // value enforces a hard socket ceiling, and the 270s workflow caller budget remains
 // the adoption guardrail.
@@ -24,7 +27,7 @@ import { runProbe } from '../src/fns/probe-server'
 const PORT = Number(process.env.PORT) || 8080
 const DEFAULT_CONCURRENCY = 8
 const REDUCED_CONCURRENCY = 4
-const REDUCED_CONCURRENCY_ORIGINS = new Set(['azure-eastus2', 'azure-israelcentral', 'azure-koreacentral', 'azure-southeastasia', 'azure-westindia'])
+const REDUCED_CONCURRENCY_ORIGINS = new Set(['azure-israelcentral', 'azure-koreacentral', 'azure-southeastasia', 'azure-westindia'])
 
 function defaultConcurrency(): number {
   return REDUCED_CONCURRENCY_ORIGINS.has(process.env.PROBE_ORIGIN_ID || '') ? REDUCED_CONCURRENCY : DEFAULT_CONCURRENCY

@@ -71,10 +71,14 @@ Result: one place (`.github/workflows/`), one auth model (OIDC), $0.
   westeurope, westindia
 
 Azure F1 concurrency is tuned only where production failure blocks justify it.
-`eastus2`, `israelcentral`, `koreacentral`, `southeastasia`, and `westindia`
+`israelcentral`, `koreacentral`, `southeastasia`, and `westindia`
 run at 4; the other Azure origins run at 8. West India has the least caller
 headroom (observed 204–232s versus the 270s limit), so a stale/missing column or
 three consecutive rounds above 15% failures is the rollback signal.
+
+`eastus2` returned to 8: at 4 its rounds took ~190s and, with occasional F1 cold
+starts, exceeded the App Service front-end limit (~230s, below the 270s caller
+limit), producing HTTP 504. The same rollback signal applies.
 
 Same-city overlaps (e.g. Seoul on AWS+GCP+Azure) are kept intentionally as
 cross-cloud backbone comparisons.
