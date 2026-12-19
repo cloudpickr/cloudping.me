@@ -120,7 +120,7 @@ async function checkRound(egressDiagnostics = false) {
     const host = new URL(url).hostname
     counts[host] = (counts[host] || 0) + 1
     if (host === 'checkip.amazonaws.com') return new Response('192.0.2.1\n')
-    if (host === 'down.test') throw new Error('network')
+    if (host === 'down.test' && (!egressDiagnostics || counts[host] <= 2)) throw new Error('network')
     await sleep(host === 'far.test' ? 70 : 5)
     return new Response('ok')
   })
@@ -134,8 +134,10 @@ async function checkRound(egressDiagnostics = false) {
   assert.equal(counts['far.test'], 5)
   assert.equal(counts['ap-northeast-2.test'], 6)
   assert.equal(counts['near.test'], 9) // 5 pooled + 1 warmup/3 samples in isolation
-  assert.equal(counts['down.test'], 2)
-  assert.equal(result.results.filter((r) => !r.ok).length, 1)
+  assert.equal(counts['down.test'], egressDiagnostics ? 7 : 4)
+  assert.equal(result.results.at(-1).firstError, 'network')
+  assert.equal(result.results.at(-1).error, egressDiagnostics ? undefined : 'network')
+  assert.equal(result.results.filter((r) => !r.ok).length, egressDiagnostics ? 0 : 1)
   const summary = probe.logs.find((line) => line.kind === 'probe-round-summary')
   assert.equal(summary.skippedDisabled, 1)
   assert.equal(counts['checkip.amazonaws.com'], egressDiagnostics ? 2 : undefined)

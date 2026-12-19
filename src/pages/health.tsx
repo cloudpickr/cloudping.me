@@ -369,6 +369,7 @@ const MatrixRow = React.memo(function MatrixRow({
           ]
           if (cell?.ms != null) parts.push(`latest ${formatMs(cell.ms)}`)
           if (cell?.ms24h != null) parts.push(`24h ${formatMs(cell.ms24h)} n=${cell.n24h ?? '?'}`)
+          if (cell?.attempts24h) parts.push(`24h success ${cell.n24h}/${cell.attempts24h} · recovered ${cell.recovered24h}/${cell.retries24h} retries`)
           if (cell?.samples) parts.push(`${cell.samples} samples`)
           markTip =
             kind === 'on-net'
@@ -1074,6 +1075,25 @@ export default function Health(props: HealthProps): JSX.Element {
     })
   }, [columns, selectedFromVendors, selectedFromContinents])
 
+  const reliability = useMemo(() => {
+    let total = 0,
+      successes = 0,
+      retries = 0,
+      recovered = 0
+    for (const col of columns) {
+      for (const cell of col.results) {
+        if (!cell.attempts24h) continue
+        total += cell.attempts24h
+        successes += cell.n24h ?? 0
+        retries += cell.retries24h ?? 0
+        recovered += cell.recovered24h ?? 0
+      }
+    }
+    if (!total) return null
+    const rate = (n: number, d: number) => (Math.floor((n * 100000) / d) / 1000).toFixed(3) + '%'
+    return `24h · All measured paths · First pass ${rate(successes - recovered, total)} · After retries ${rate(successes, total)} (goal 99.99%) · ${total - successes} failed of ${total} · ${retries ? `Recovered ${recovered}/${retries} retries (${rate(recovered, retries)})` : 'No retries recorded'}`
+  }, [columns])
+
   const has24h = useMemo(() => {
     let maxN = 0
     for (const col of columns) {
@@ -1226,6 +1246,7 @@ export default function Health(props: HealthProps): JSX.Element {
                   ? `No probe snapshot yet (${loadError}). Run the Probe GitHub Action to publish the status branch.`
                   : 'Loading latest probe snapshot…'}
             </p>
+            {reliability && <p className="text-sm text-[color:var(--text-secondary)]">{reliability}</p>}
           </div>
 
           {/* From-column (probe origin) filters first: the matrix's columns come
