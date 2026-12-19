@@ -28,8 +28,8 @@ helpers, safe on both browser and server):
 - **Cache-buster contract** — every measured request appends the
   `_cloudping=<timestamp>-<random>` query param (`CACHE_BUSTER_PARAM`,
   `withCacheBuster`) so no cache layer can serve a stale response and skew timing.
-- **Implausible-sample floor** — `MIN_PLAUSIBLE_MS` and `filterPlausible`: a
-  sub-RTT reading is a measurement artifact and is dropped before aggregation.
+- **Implausible-sample floor** — `MIN_PLAUSIBLE_MS` and `filterPlausible`: readings below 1 ms are dropped except for server probes measuring their own region.
+  Those probes count positive sub-millisecond responses as 1 ms at display resolution.
 - **Statistics** — one definition of `percentile` (nearest-rank), `fastest`
   (min), `median`, and `summarize` (raw count + min + p50/p80/p95). Both vantage
   points compute the same statistic the same way.

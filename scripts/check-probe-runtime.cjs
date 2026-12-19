@@ -13,7 +13,7 @@ const baseline = execFileSync('git', ['show', 'HEAD:src/fns/probe-server.ts'], {
 const changed = fs.readFileSync('src/fns/probe-server.ts', 'utf8')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-function load(source, data, fetchImpl = fetch) {
+function load(source, data, fetchImpl = fetch, clock = performance) {
   const logs = []
   const timeouts = []
   const modules = new Map()
@@ -37,7 +37,7 @@ function load(source, data, fetchImpl = fetch) {
         fetch: fetchImpl,
         URL,
         AbortController,
-        performance,
+        performance: clock,
         Date,
         process: { env, cpuUsage: process.cpuUsage.bind(process) },
         setTimeout: (fn, ms) => {
@@ -90,6 +90,12 @@ async function checkSamples() {
     assert.equal(probe.timeouts[0], 7000)
     assert.ok(probe.timeouts.slice(1).every((ms) => ms === 3000))
   }
+  let tick = 0
+  const fast = load(changed, null, async () => new Response('ok'), { now: () => (tick += 0.25) })
+  const sameRegion = await fast.pingTarget('https://example.test/ping', 3000, { self: true })
+  assert.equal(sameRegion.samples, 4)
+  assert.equal(sameRegion.ms, 1)
+  assert.ok('error' in (await fast.pingTarget('https://example.test/ping', 3000)))
   // Isolated self/near passes retain their full warmup and sample sequences.
   let calls = 0
   const probe = load(changed, null, async () => {

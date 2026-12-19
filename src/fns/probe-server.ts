@@ -639,7 +639,7 @@ function errorKind(err: unknown): 'timeout' | 'network' {
 async function pingTarget(
   url: string,
   timeoutMs: number,
-  opts?: { warmupCount?: number; sampleCount?: number; stopWarmupOnSuccess?: boolean }
+  opts?: { warmupCount?: number; sampleCount?: number; stopWarmupOnSuccess?: boolean; self?: boolean }
 ): Promise<{ ms: number; samples: number; raw: SelfSample[] } | { error: 'timeout' | 'network' }> {
   // Warmup/sample counts default to the full pool values but can be trimmed for
   // the serial near-cell re-measure pass: that pass runs after the pool, when
@@ -687,7 +687,11 @@ async function pingTarget(
     try {
       const { ms, newConn } = await timedGet(url, timeoutMs)
       // Drop implausibly-fast readings so a single artifact can't win min().
-      if (ms >= MIN_PLAUSIBLE_MS) {
+      // A warm same-region connection can genuinely respond in under 1 ms.
+      if (opts?.self && ms > 0 && ms < MIN_PLAUSIBLE_MS) {
+        samples.push(1)
+        raw.push({ ms: 1, newConn })
+      } else if (ms >= MIN_PLAUSIBLE_MS) {
         samples.push(ms)
         raw.push({ ms: Math.round(ms), ...(newConn === undefined ? {} : { newConn }) })
       }
@@ -883,7 +887,7 @@ export async function runProbe(concurrency = 24, options: { reachabilityDiagnost
         ok: false,
       }
       const timeoutMs = isChinaTarget(selfJob.region.country, selfJob.region.ping_url) ? CHINA_TIMEOUT_MS : DEFAULT_TIMEOUT_MS
-      const out = await pingTarget(selfJob.region.ping_url, timeoutMs, { warmupCount: SELF_WARMUP, sampleCount: SELF_SAMPLES })
+      const out = await pingTarget(selfJob.region.ping_url, timeoutMs, { warmupCount: SELF_WARMUP, sampleCount: SELF_SAMPLES, self: true })
       if ('error' in out) {
         selfCellResult = { ...base, error: out.error }
       } else {

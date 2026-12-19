@@ -281,6 +281,14 @@
     "ping_url": "https://dynamodb.sa-east-1.amazonaws.com/ping"
   },
   {
+    "key": "sa-west-1",
+    "display_name": "South America (Chile)",
+    "country": "CL",
+    "location": "Santiago",
+    "geo": "South America",
+    "ping_url": "https://dynamodb.sa-west-1.amazonaws.com/ping"
+  },
+  {
     "key": "mx-central-1",
     "display_name": "Mexico (Central)",
     "country": "MX",
