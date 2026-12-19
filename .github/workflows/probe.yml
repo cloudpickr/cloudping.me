@@ -355,12 +355,22 @@ jobs:
                   cleaned_history.setdefault(normalized_key, []).extend(kept)
           history = cleaned_history
 
+          # Sparse retry events keep the two-field latency history compatible.
+          retries = json.load(open("retries.json")) if os.path.isfile("retries.json") else {}
+          retries = {k: [e for e in events if e[0] >= cutoff24_ts] for k, events in retries.items() if k in history}
+          comparisons = json.load(open("comparisons.json")) if os.path.isfile("comparisons.json") else []
+          comparisons = [row for row in comparisons if row["time"] >= now_ts - 7 * 86400]
           # Append current round of probe results (skip stale carried-forward columns)
           for origin, col in froms.items():
               if not isinstance(col, dict) or col.get("stale"):
                   continue
               for item in col.get("results") or []:
                   key = f"{origin}\t{item.get('provider')}\t{item.get('region')}"
+                  candidate = item.pop("comparison", None)
+                  if candidate:
+                      comparisons.append({"time": now_ts, "path": key, "primary": None if item.get("firstError") else item.get("ms"), "candidate": candidate})
+                  if item.get("firstError"):
+                      retries.setdefault(key, []).append([now_ts, item["firstError"], bool(item.get("ok")), item.get("error")])
                   if item.get("ok") and item.get("ms") is not None:
                       history.setdefault(key, []).append([now_ts, int(item["ms"])])
                   else:
@@ -387,6 +397,29 @@ jobs:
                   vals = [s[1] for s in samples if s[1] >= 0]
                   item["ms24h"] = p50(vals) if vals else None
                   item["n24h"] = len(vals)
+                  events = retries.get(key, [])
+                  item["attempts24h"] = len(samples)
+                  item["retries24h"] = len(events)
+                  item["recovered24h"] = sum(e[2] for e in events)
+
+          with open(os.environ.get("GITHUB_STEP_SUMMARY", os.devnull), "a") as report:
+              print("### Mainland China routes (current round)\n", file=report)
+              for origin, col in froms.items():
+                  if col.get("stale"):
+                      continue
+                  cells = col.get("results") or []
+                  cn = [r for r in cells if r.get("country") == "CN" and r.get("location") != "Hong Kong"]
+                  hk = [r for r in cells if r.get("country") == "HK" or r.get("location") == "Hong Kong"]
+                  failed = [r for r in cn if r.get("firstError") or not r.get("ok")]
+                  if failed:
+                      print(f"- {origin} · {len(failed)}/{len(cn)} first failures, {sum(bool(r.get('ok')) for r in failed)} recovered, {sum(bool(r.get('ok')) and not r.get('firstError') for r in hk)}/{len(hk)} HK controls passed initially", file=report)
+              print("\n### Endpoint comparison (paired first attempts)\n", file=report)
+              for host in sorted({row["candidate"]["host"] for row in comparisons}):
+                  rows = [row for row in comparisons if row["candidate"]["host"] == host]
+                  print(f"- {host} · primary {sum(r['primary'] is not None for r in rows)}/{len(rows)}, candidate {sum(r['candidate']['ms'] is not None for r in rows)}/{len(rows)}", file=report)
+
+          json.dump(comparisons, open("comparisons.json", "w"), separators=(",", ":"))
+          json.dump({k: v for k, v in retries.items() if v}, open("retries.json", "w"), separators=(",", ":"))
 
           json.dump({"at": at, "from": froms}, open("latest.json", "w"), separators=(",", ":"))
           json.dump(history, open("history.json", "w"), separators=(",", ":"))
@@ -413,7 +446,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --orphan status-publish
           git rm -rf --cached . >/dev/null 2>&1 || true
-          git add latest.json history.json vercel.json
+          git add latest.json history.json retries.json comparisons.json vercel.json
           if [ -d h ]; then git add h; fi
           git commit -m "probe $(date -u +%Y-%m-%dT%H:%M:%SZ)" || exit 0
           # Retry push to ride out transient GitHub 500s on the status branch.

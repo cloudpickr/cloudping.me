@@ -9,6 +9,11 @@ export interface ProbeResult {
   samples?: number
   error?: 'timeout' | 'network'
   ms24h?: number | null
+  comparison?: { host: string; ms: number | null }
+  firstError?: 'timeout' | 'network'
+  attempts24h?: number
+  retries24h?: number
+  recovered24h?: number
   n24h?: number
 }
 
@@ -42,6 +47,7 @@ export interface CompactColumn {
   a: string
   d?: number
   s?: 1
+  stats?: Array<[number, number, number] | null>
   r: Array<CompactCell | null>
 }
 
@@ -116,6 +122,7 @@ export function compactMatrixSnapshot(snapshot: MatrixSnapshot): CompactMatrixSn
   const from: Record<string, CompactColumn> = {}
   for (const [origin, column] of columns) {
     const results: Array<CompactCell | null> = Array.from({ length: targets.length }, () => null)
+    const stats: CompactColumn['stats'] = Array(targets.length).fill(null)
     for (const result of column.results) {
       const index = targetIndexes.get(`${result.provider}\t${result.region}`)
       if (index == null) continue
@@ -124,6 +131,7 @@ export function compactMatrixSnapshot(snapshot: MatrixSnapshot): CompactMatrixSn
       const n24h = Math.max(0, Math.floor(finiteNumber(result.n24h) ?? 0))
       const samples = finiteNumber(result.samples)
       const error = result.error === 'timeout' ? 1 : result.error === 'network' ? 2 : 0
+      if (result.attempts24h != null) stats[index] = [result.attempts24h, result.retries24h ?? 0, result.recovered24h ?? 0]
       results[index] = [ms, ms24h, n24h, samples, error]
     }
     from[origin] = {
@@ -131,6 +139,7 @@ export function compactMatrixSnapshot(snapshot: MatrixSnapshot): CompactMatrixSn
       a: column.at,
       ...(typeof column.durationMs === 'number' && Number.isFinite(column.durationMs) ? { d: column.durationMs } : {}),
       ...(column.stale ? { s: 1 as const } : {}),
+      stats,
       r: results,
     }
   }
@@ -168,6 +177,15 @@ export function normalizeCompactMatrixSnapshot(data: unknown): MatrixSnapshot | 
       const errorCode = cell[4]
       if ((cell[0] != null && ms == null) || (cell[1] != null && ms24h == null) || n24h == null || (cell[3] != null && samples == null)) continue
       if (errorCode !== 0 && errorCode !== 1 && errorCode !== 2) continue
+      const stats = Array.isArray(value.stats) ? value.stats[index] : null
+      const valid =
+        Array.isArray(stats) &&
+        stats.length === 3 &&
+        stats.every((n) => Number.isSafeInteger(n) && n >= 0) &&
+        stats[0] >= n24h &&
+        stats[1] <= stats[0] &&
+        stats[2] <= Math.min(stats[1], n24h) &&
+        stats[1] - stats[2] <= stats[0] - n24h
       const [provider, region] = targets[index]
       results.push({
         provider,
@@ -179,6 +197,7 @@ export function normalizeCompactMatrixSnapshot(data: unknown): MatrixSnapshot | 
         ok: ms != null,
         ...(samples == null ? {} : { samples }),
         ...(ms24h == null ? {} : { ms24h }),
+        ...(valid ? { attempts24h: stats[0], retries24h: stats[1], recovered24h: stats[2] } : {}),
         n24h: Math.max(0, Math.floor(n24h)),
         ...(errorCode === 1 ? { error: 'timeout' as const } : errorCode === 2 ? { error: 'network' as const } : {}),
       })

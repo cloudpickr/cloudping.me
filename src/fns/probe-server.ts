@@ -1173,6 +1173,55 @@ export async function runProbe(concurrency = 24, options: { reachabilityDiagnost
       logSelfProbe({ origin: origin.id, warmContainer: warmAtEntry, status: 'failed', ms: null, samples: null, error: selfResult.error ?? null })
     }
 
+    // Keep the diagnostics above on first attempts. Retry only failed paths,
+    // leaving room for a full cold attempt (up to 22 s) and response delivery.
+    const failed = results.flatMap((r, i) => (r.ok ? [] : [i]))
+    const retryUntil = Math.min(started + (origin.id.startsWith('azure-') ? 175000 : 230000), Date.now() + 15000)
+    if (failed.length && Date.now() + 2000 < retryUntil) {
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+      const retry = async (i: number) => {
+        if (Date.now() >= retryUntil) return
+        const first = results[i]
+        const job = jobs[i]
+        const timeout = isChinaTarget(job.region.country, job.region.ping_url) ? CHINA_TIMEOUT_MS : DEFAULT_TIMEOUT_MS
+        const out = await pingTarget(job.region.ping_url, timeout, i === selfIndex ? { self: true } : { stopWarmupOnSuccess: true })
+        const { error: firstError, ...base } = first
+        results[i] = 'error' in out ? { ...base, firstError, error: out.error } : { ...base, firstError, ok: true, ms: out.ms, samples: out.samples }
+      }
+      if (failed.includes(selfIndex)) await retry(selfIndex)
+      await mapPool(
+        failed.filter((i) => i !== selfIndex),
+        Math.min(4, concurrency),
+        retry
+      )
+      console.log(
+        JSON.stringify({
+          kind: 'probe-retry',
+          origin: origin.id,
+          attempted: failed.filter((i) => results[i].firstError).length,
+          recovered: failed.filter((i) => results[i].ok).length,
+        })
+      )
+    }
+
+    // Temporary comparison only. Never substitute a different service for a
+    // failed latency measurement. Give the normal round and retries priority.
+    if (Date.now() < Date.parse('2026-12-21T01:30:00Z') && Date.now() - started < (origin.id.startsWith('azure-') ? 175000 : 230000)) {
+      await Promise.all(
+        results.map(async (r) => {
+          const host =
+            r.provider === 'ovh' && r.region === 'sgp'
+              ? 'storage.sgp.cloud.ovh.net'
+              : r.provider === 'oracle' && r.region === 'ap-kulai-2'
+                ? 'iaas.ap-kulai-2.oraclecloud.com'
+                : null
+          if (!host) return
+          const out = await pingTarget(`https://${host}/`, DEFAULT_TIMEOUT_MS, { stopWarmupOnSuccess: true })
+          r.comparison = { host, ms: 'error' in out ? null : out.ms }
+        })
+      )
+    }
+
     return {
       probe: {
         id: origin.id,

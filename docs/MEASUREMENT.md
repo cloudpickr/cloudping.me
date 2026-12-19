@@ -120,3 +120,24 @@ of statistics, one artifact-floor concept) while keeping the **transport** and
 the **tuning parameters** separate, because forcing identical transport or
 identical aggregation across two physically different vantage points would add
 complexity without making the numbers any more comparable.
+
+### Health reliability
+
+Each fresh origin–target result counts once. Missing origins and carried columns
+add no attempts. First-pass successes equal final successes minus recoveries.
+The 99.99% goal applies to final successes divided by observed attempts over
+24 hours. A retry must pass the original three-of-four rule. Retry recovery
+uses actual retries as its denominator. A missed round is a separate coverage
+problem and must still be monitored.
+
+After first-pass diagnostics, a failed path may receive one more measurement
+after a two-second pause. Up to four workers start retries for up to 15 seconds,
+subject to origin deadlines. Late failures remain failures. The status branch
+keeps sparse retry events in retries.json for 24 hours. Each event records the
+round timestamp, first error, recovery flag and final error.
+
+Through 2026-12-21 01:30 UTC, probes with spare time also sample OVH Singapore
+storage and Oracle Kulai compute endpoints. comparisons.json retains paired
+first-pass results for seven days. Compare success and latency by origin and
+verify regional routing before considering a change. Candidate data never
+enters latency or success-rate calculations.
