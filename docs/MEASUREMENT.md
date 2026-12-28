@@ -141,3 +141,17 @@ storage and Oracle Kulai compute endpoints. comparisons.json retains paired
 first-pass results for seven days. Compare success and latency by origin and
 verify regional routing before considering a change. Candidate data never
 enters latency or success-rate calculations.
+
+### Vendor endpoint consistency
+
+Keep the endpoint service type consistent within each vendor. For KakaoCloud
+kr-central-2, compare the Object Storage root with /cloudping-probe on the
+same host until 2026-12-31 00:00 UTC. Both paths measure receipt of HTTP
+headers, including 404 responses. DNS, TCP, TLS and HTTP checks after failures
+describe a separate diagnostic request. They cannot prove where the original
+request failed. Only KakaoCloud retries get a 5-second request timeout.
+The initial cold connection budget remains 7 seconds.
+
+The daily census also flags six consecutive failures per path and vendor
+success below 99% after at least ten attempts. The tracking issue closes
+after clear daily checks at least 24 hours apart with no intervening alert.

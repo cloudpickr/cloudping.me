@@ -18,7 +18,7 @@
 // at all is the "expected" number. A cell is "starved" if it has < STARVED_FRACTION
 // of that count (including zero). Starved cells are grouped by provider, because a
 // real regression shows up as a COHORT, not one-off noise. An origin whose cells
-// all fail is reported separately. Scattered starved cells don't open an issue.
+// all fail is reported separately. Six consecutive failures or provider success below 99% also trigger alerts.
 //
 // OUTPUT: --json prints a machine summary the workflow uses to decide whether to
 // open an issue (hasProblem = a provider cohort or a whole origin is unhealthy).
@@ -94,7 +94,11 @@ export function analyze(history, nowSec = Math.floor(Date.now() / 1000)) {
     const newest = attempts.reduce((m, s) => Math.max(m, s[0]), 0)
     // Skip retired cells entirely — they're neither healthy nor a real problem.
     if (attempts.length === 0 || nowSec - newest > RETIRED_AFTER_SEC) continue
-    cells.push({ origin, provider, region, n })
+    const recent = attempts
+      .slice()
+      .sort((a, b) => b[0] - a[0])
+      .slice(0, 6)
+    cells.push({ origin, provider, region, n, attempts: attempts.length, streak: recent.length === 6 && recent.every((s) => s[1] < 0) })
     // Never-succeeding cells must not drag the origin's typical count toward 0.
     if (n === 0) continue
     if (!byOrigin.has(origin)) byOrigin.set(origin, [])
@@ -149,12 +153,23 @@ export function analyze(history, nowSec = Math.floor(Date.now() / 1000)) {
   }
   cohorts.sort((a, b) => b.fraction - a.fraction)
 
+  const paths = cells.filter((c) => c.streak || (c.n === 0 && c.attempts >= 6))
+  const rates = new Map()
+  for (const c of cells) {
+    const rate = rates.get(c.provider) || { provider: c.provider, successes: 0, attempts: 0 }
+    rate.successes += c.n
+    rate.attempts += c.attempts
+    rates.set(c.provider, rate)
+  }
+  const lowRates = [...rates.values()].filter((r) => r.attempts >= MIN_TYPICAL && r.successes * 100 < r.attempts * 99)
   return {
+    paths,
+    lowRates,
     totalCells: cells.length,
     totalStarved: starved.length,
     cohorts,
     deadOrigins,
-    hasProblem: deadOrigins.length > 0 || cohorts.some((c) => c.flagged),
+    hasProblem: paths.length > 0 || lowRates.length > 0 || deadOrigins.length > 0 || cohorts.some((c) => c.flagged),
   }
 }
 
@@ -176,10 +191,12 @@ async function main() {
     console.log(`${flag} ${c.provider}: ${c.starvedCells}/${c.totalCells} cells starved (${(c.fraction * 100).toFixed(0)}%)`)
     if (c.flagged) for (const e of c.examples) console.log(`    - ${e}`)
   }
+  for (const r of result.lowRates) console.log(`Provider below 99%: ${r.provider} ${r.successes}/${r.attempts}`)
+  for (const c of result.paths) console.log(`Six consecutive failures: ${c.origin} → ${c.provider}:${c.region}`)
   for (const o of result.deadOrigins) console.log(`⚠️  ORIGIN ${o.origin}: all ${o.cells} attempted cells never succeeded`)
   console.log(
     result.hasProblem
-      ? '\nA provider cohort or a whole origin is unhealthy — a human should diagnose (endpoint/config/rate-limit).'
+      ? '\nA path, provider or origin is unhealthy — a human should diagnose (endpoint/config/rate-limit).'
       : '\nNo unhealthy cohort. Scattered starved cells (if any) are normal transient loss.'
   )
 }

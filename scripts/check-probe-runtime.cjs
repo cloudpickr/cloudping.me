@@ -228,6 +228,23 @@ async function main() {
     await checkSamples()
     await checkRound()
     await checkRound(true)
+    let calls = 0
+    const region = { key: 'kr-central-2', country: 'KR', ping_url: 'https://storage.test/' }
+    const kakao = load(
+      changed.replace('2026-12-31T00:00:00Z', '2000-01-01T00:00:00Z'),
+      {
+        getAllProviders: () => [{ key: 'kakaocloud' }],
+        getAllCloudRegions: () => ({ kakaocloud: [region] }),
+      },
+      async () => {
+        if (++calls <= 2) throw new Error('network')
+        await sleep(5)
+        return new Response('ok')
+      }
+    )
+    const round = await kakao.runProbe(4, { reachabilityDiagnostics: false })
+    assert.equal(round.results[0].ok, true)
+    assert.deepEqual(kakao.timeouts, [7000, 3000, 100, 2000, 7000, 5000, 5000, 5000, 5000])
     console.log('PASS: warmup retry, 4/3 sample gate, timeout budgets, isolated passes, disabled skip, result order, and diagnostics opt-out')
   }
 }

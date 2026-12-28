@@ -418,6 +418,11 @@ jobs:
                   rows = [row for row in comparisons if row["candidate"]["host"] == host]
                   print(f"- {host} · primary {sum(r['primary'] is not None for r in rows)}/{len(rows)}, candidate {sum(r['candidate']['ms'] is not None for r in rows)}/{len(rows)}", file=report)
 
+              for row in comparisons:
+                  candidate = row["candidate"]
+                  if row["time"] == now_ts and candidate.get("stage"):
+                      print(f"- {row['path'].split()[0]} · follow-up {candidate['stage']} · {candidate.get('detail')}", file=report)
+
           json.dump(comparisons, open("comparisons.json", "w"), separators=(",", ":"))
           json.dump({k: v for k, v in retries.items() if v}, open("retries.json", "w"), separators=(",", ":"))
 
