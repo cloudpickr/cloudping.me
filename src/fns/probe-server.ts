@@ -1174,7 +1174,7 @@ export async function runProbe(concurrency = 24, options: { reachabilityDiagnost
     }
 
     // Keep the diagnostics above on first attempts. Retry only failed paths,
-    // leaving room for a full cold attempt (up to 22 s) and response delivery.
+    // leaving room for a full cold attempt (up to 32 s for KakaoCloud) and response delivery.
     const failed = results.flatMap((r, i) => (r.ok ? [] : [i]))
     const retryUntil = Math.min(started + (origin.id.startsWith('azure-') ? 175000 : 230000), Date.now() + 15000)
     if (failed.length && Date.now() + 2000 < retryUntil) {
@@ -1183,7 +1183,7 @@ export async function runProbe(concurrency = 24, options: { reachabilityDiagnost
         if (Date.now() >= retryUntil) return
         const first = results[i]
         const job = jobs[i]
-        const timeout = isChinaTarget(job.region.country, job.region.ping_url) ? CHINA_TIMEOUT_MS : DEFAULT_TIMEOUT_MS
+        const timeout = job.provider === 'kakaocloud' ? 5000 : isChinaTarget(job.region.country, job.region.ping_url) ? CHINA_TIMEOUT_MS : DEFAULT_TIMEOUT_MS
         const out = await pingTarget(job.region.ping_url, timeout, i === selfIndex ? { self: true } : { stopWarmupOnSuccess: true })
         const { error: firstError, ...base } = first
         results[i] = 'error' in out ? { ...base, firstError, error: out.error } : { ...base, firstError, ok: true, ms: out.ms, samples: out.samples }
@@ -1204,22 +1204,31 @@ export async function runProbe(concurrency = 24, options: { reachabilityDiagnost
       )
     }
 
-    // Temporary comparison only. Never substitute a different service for a
-    // failed latency measurement. Give the normal round and retries priority.
-    if (Date.now() < Date.parse('2026-12-21T01:30:00Z') && Date.now() - started < (origin.id.startsWith('azure-') ? 175000 : 230000)) {
-      await Promise.all(
-        results.map(async (r) => {
-          const host =
-            r.provider === 'ovh' && r.region === 'sgp'
-              ? 'storage.sgp.cloud.ovh.net'
-              : r.provider === 'oracle' && r.region === 'ap-kulai-2'
-                ? 'iaas.ap-kulai-2.oraclecloud.com'
-                : null
-          if (!host) return
-          const out = await pingTarget(`https://${host}/`, DEFAULT_TIMEOUT_MS, { stopWarmupOnSuccess: true })
-          r.comparison = { host, ms: 'error' in out ? null : out.ms }
-        })
-      )
+    // Compare paths on the same regional Object Storage host. Keep the
+    // diagnostic separate from latency, success counts and the retry budget.
+    const kakao = results.findIndex((r) => r.provider === 'kakaocloud' && r.region === 'kr-central-2')
+    if (kakao >= 0 && Date.now() < Date.parse('2026-12-31T00:00:00Z') && Date.now() - started < (origin.id.startsWith('azure-') ? 165000 : 220000)) {
+      const cell = results[kakao]
+      const url = new URL('/cloudping-probe', jobs[kakao].region.ping_url)
+      const candidate = await pingTarget(url.href, DEFAULT_TIMEOUT_MS, { stopWarmupOnSuccess: true })
+      cell.comparison = { host: url.host + url.pathname, ms: 'error' in candidate ? null : candidate.ms }
+      if (!cell.ok || cell.firstError) {
+        const diag = await diagnoseReachability(cell.provider, cell.region, url.href).catch(() => null)
+        if (diag) {
+          const stage = !diag.dnsOk ? 'dns' : !diag.synOk ? 'tcp' : !diag.tlsOk ? 'tls' : 'http'
+          const error = !diag.dnsOk ? diag.dnsError : !diag.synOk ? diag.synError : !diag.tlsOk ? diag.tlsError : null
+          cell.comparison.stage = stage
+          cell.comparison.detail = error
+          if (stage === 'http') {
+            try {
+              await timedGet(jobs[kakao].region.ping_url, DEFAULT_TIMEOUT_MS)
+              cell.comparison.detail = 'responded'
+            } catch (err) {
+              cell.comparison.detail = (err as { cause?: { code?: string } })?.cause?.code === 'ECONNRESET' ? 'connection_reset' : errorKind(err)
+            }
+          }
+        }
+      }
     }
 
     return {

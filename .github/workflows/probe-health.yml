@@ -56,14 +56,14 @@ jobs:
           body="$(python3 - <<'PY'
           import json
           d = json.load(open("/tmp/probe-health.json"))
-          L = ["A daily census of the probe history found targets collecting far fewer successful",
-               "samples than their peers (possibly none at all): a provider **cohort** or a whole",
-               "**origin** is unhealthy. Usual causes are an endpoint/config problem (removed or",
-               "wrong URL, heavy operation, rate-limit) or a broken origin, not transient loss.", "",
-               "These are **candidates to diagnose**, not auto-fixes. Cells no longer attempted are",
-               "already excluded, so a just-shipped fix clears on its own once fresh samples land.", "",
+          L = ["The daily census detected persistent path failures, low provider success or missing samples.", "",
                f"_Generated {d['generatedAt']} by `.github/workflows/probe-health.yml`._",
                f"_Census: {d['totalCells']} live cells, {d['totalStarved']} starved._", ""]
+          for r in d["lowRates"]:
+              L.append(f"- {r['provider']} · {r['successes']}/{r['attempts']} successful ({100*r['successes']/r['attempts']:.3f}%)")
+          for c in d["paths"][:40]:
+              L.append(f"- {c['origin']} → {c['provider']}:{c['region']} · six consecutive failures ({c['n']}/{c['attempts']} successful in 24h)")
+          L.append("")
           for c in d["cohorts"]:
               if not c.get("flagged"):
                   continue
@@ -74,7 +74,7 @@ jobs:
           for o in d.get("deadOrigins") or []:
               L.append(f"### origin {o['origin']} — all {o['cells']} attempted cells never succeeded")
               L.append("")
-          L.append("Sample counts are successful samples as (actual / origin-typical) in a 24h window.")
+          L.append("Cohort examples compare successful samples with the origin’s typical count over 24h.")
           print("\n".join(L))
           PY
           )"
@@ -89,3 +89,32 @@ jobs:
             gh issue create --title "${title}" --body "${body}" --label probe-health 2>/dev/null \
               || gh issue create --title "${title}" --body "${body}"
           fi
+
+      - name: Close only after a full day of healthy checks
+        if: steps.census.outputs.has_problem == 'false'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import datetime, json, subprocess
+          d = json.load(open("/tmp/probe-health.json"))
+          if not d["totalCells"]:
+              raise SystemExit("No fresh measurements; refusing to close.")
+          def gh(*args):
+              return subprocess.check_output(["gh", *args], text=True)
+          title = "Probe health: a provider cohort is missing samples"
+          marker = "<!-- probe-health-clear -->"
+          now = datetime.datetime.now(datetime.timezone.utc)
+          issues = json.loads(gh("issue", "list", "--state", "open", "--search", "in:title " + title, "--json", "number,title,author,body"))
+          for issue in issues:
+              if issue["title"] != title or issue["author"]["login"] not in ("app/github-actions", "github-actions[bot]") or "probe-health.yml" not in issue["body"]:
+                  continue
+              number = str(issue["number"])
+              comments = json.loads(gh("issue", "view", number, "--json", "comments"))["comments"]
+              bot = [c for c in comments if c["author"]["login"] in ("app/github-actions", "github-actions[bot]")]
+              if not bot or not bot[-1]["body"].startswith(marker):
+                  gh("issue", "comment", number, "--body", marker + "\nNo alerts in the latest census. Checking again after 24 hours.")
+              elif now - datetime.datetime.fromisoformat(bot[-1]["createdAt"].replace("Z", "+00:00")) >= datetime.timedelta(hours=24):
+                  gh("issue", "close", number, "--comment", "Healthy census checks at least 24 hours apart.")
+          PY

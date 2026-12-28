@@ -39,7 +39,7 @@ test('empty cells are ignored', () => {
 
 test('healthy providers and scattered loss stay quiet', () => {
   assert.equal(analyze(history(49, samples(28)), NOW).hasProblem, false)
-  assert.equal(analyze(history(3, samples(0, 28)), NOW).hasProblem, false)
+  assert.equal(analyze(history(3, samples(27, 1), 'aws'), NOW).hasProblem, false)
 })
 
 test('a whole origin that never succeeds is reported even with healthy peers', () => {
@@ -52,4 +52,18 @@ test('a whole origin that never succeeds is reported even with healthy peers', (
 
 test('an origin with some successes is not reported as dead', () => {
   assert.deepEqual(analyze(history(3, samples(0, 28)), NOW).deadOrigins, [])
+})
+
+test('single path with six latest failures alerts independently of provider rate', () => {
+  const h = history(1, samples(22, 6).reverse(), 'aws')
+  assert.equal(analyze(h, NOW).paths.length, 1)
+  assert.equal(analyze(h, NOW).lowRates.length, 0)
+  assert.equal(analyze(history(1, samples(23, 5), 'aws'), NOW).hasProblem, false)
+})
+test('provider threshold is strictly below 99 percent', () => {
+  const h = history(4, samples(25))
+  h['o1\tazure\tz0'] = samples(24, 1)
+  assert.equal(analyze(h, NOW).hasProblem, false)
+  h['o1\tazure\tz0'] = samples(23, 2)
+  assert.equal(analyze(h, NOW).lowRates[0].successes, 98)
 })
