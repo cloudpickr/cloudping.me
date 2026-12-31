@@ -155,3 +155,23 @@ The initial cold connection budget remains 7 seconds.
 The daily census also flags six consecutive failures per path and vendor
 success below 99% after at least ten attempts. The tracking issue closes
 after clear daily checks at least 24 hours apart with no intervening alert.
+
+### Regional retry selection and fleet recovery
+
+The KakaoCloud path trial ended December 31, 2026. All 1,665 paired
+observations agreed, including 185 failures with TCP timeouts on follow-up.
+The 5-second KakaoCloud retry trial ended with no recoveries in the last
+113 retries. The normal 3-second budget applies again.
+
+After a failed KakaoCloud, KT Cloud or DigitalOcean ams3 measurement, check
+up to four current IPv4 answers in parallel within the retry pass. Only if
+some connect and others fail, retry on the first responding address in DNS
+order. Keep the original URL, TLS hostname verification and three-of-four
+sample threshold. Discard the selection after the round. The optional fifth
+retry event field records address counts and selection, never IPs. See the
+Probe workflow summary for the rolling recovery counts.
+
+Confirmed fleet events require two adjacent rounds with at least the prior
+observed fleet size and 90% successful responses from that fleet. Missing
+samples, stale columns and failures in control fleets cannot by themselves
+establish recovery.

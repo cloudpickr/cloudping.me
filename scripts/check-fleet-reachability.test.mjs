@@ -191,3 +191,21 @@ test('a stale older round is ignored and does not corrupt state', () => {
   const r2 = advanceState(st, [], T('12:37'))
   assert.deepEqual(r2.recovered, ['azure|vultr|scl'])
 })
+
+test('missing or partially failed fleet cannot clear a confirmed incident', () => {
+  const state = fresh()
+  const key = 'azure|vultr|scl'
+  advanceState(state, [cand()], T('10:07'))
+  advanceState(state, [cand()], T('10:57'))
+  const round = (n, good) => ({
+    from: Object.fromEntries(Array.from({ length: n }, (_, i) => [`azure-${i}`, { results: [{ provider: 'vultr', region: 'scl', ok: i < good }] }])),
+  })
+  for (const [time, data] of [
+    ['11:47', round(3, 3)],
+    ['12:37', round(5, 2)],
+    ['13:27', round(5, 5)],
+  ]) {
+    assert.deepEqual(advanceState(state, [], T(time), Date.now(), data).recovered, [])
+  }
+  assert.deepEqual(advanceState(state, [], T('14:17'), Date.now(), round(5, 5)).recovered, [key])
+})

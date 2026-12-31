@@ -299,7 +299,17 @@ export function isStaleSlot(lastSlot, slot, now = Date.now()) {
 
 // Advance event state for one round. Pure w.r.t. I/O (mutates `state`). Only
 // advances on a NEW slot, so repeated same-round runs don't inflate streaks.
-export function advanceState(state, candidates, slot, now = Date.now()) {
+export function observedRecovery(latest, key, previousCount) {
+  const [fleet, provider, region] = key.split('|')
+  const results = Object.entries(latest.from || {}).flatMap(([origin, col]) => {
+    if (fleetOf(origin) !== fleet || !col || col.stale) return []
+    const cell = col.results?.find((r) => r.provider === provider && r.region === region)
+    return typeof cell?.ok === 'boolean' ? [cell.ok] : []
+  })
+  return results.length >= Math.max(COVERAGE_MIN, previousCount || 0) && results.filter(Boolean).length >= OK_FRAC * results.length
+}
+
+export function advanceState(state, candidates, slot, now = Date.now(), latest) {
   // Ignore a STALE round: a lagging CDN/cache read (or a reset status branch) can
   // serve an older round after a newer one was already processed. Accepting it
   // would move lastSlot backwards, reset streaks, and let old data re-confirm a
@@ -341,6 +351,10 @@ export function advanceState(state, candidates, slot, now = Date.now()) {
     for (const [key, ev] of Object.entries(state.events)) {
       if (candKeys.has(key)) continue
       ev.candidateStreak = 0
+      if (ev.confirmed && latest && !observedRecovery(latest, key, ev.last?.observed)) {
+        ev.recoveryStreak = 0
+        continue
+      }
       ev.recoveryStreak = adjacent ? (ev.recoveryStreak || 0) + 1 : 1
       if (ev.confirmed && adjacent && ev.recoveryStreak >= 2) {
         recovered.push(key)
@@ -381,7 +395,7 @@ async function main() {
 
   const candidates = findCandidates(latest, eligible, frozenPairs)
   const candByKey = new Map(candidates.map((c) => [c.key, c]))
-  const { isNewSlot, confirmed, recovered, stale } = advanceState(state, candidates, slot)
+  const { isNewSlot, confirmed, recovered, stale } = advanceState(state, candidates, slot, Date.now(), latest)
 
   const activeConfirmed = Object.entries(state.events)
     .filter(([, ev]) => ev.confirmed)
