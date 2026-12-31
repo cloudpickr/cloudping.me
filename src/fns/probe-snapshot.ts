@@ -9,7 +9,7 @@ export interface ProbeResult {
   samples?: number
   error?: 'timeout' | 'network'
   ms24h?: number | null
-  comparison?: { host: string; ms: number | null; stage?: string; detail?: string | null }
+  route?: { addresses: number; reachable: number; selected: boolean }
   firstError?: 'timeout' | 'network'
   attempts24h?: number
   retries24h?: number

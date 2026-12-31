@@ -370,7 +370,7 @@ jobs:
                   if candidate:
                       comparisons.append({"time": now_ts, "path": key, "primary": None if item.get("firstError") else item.get("ms"), "candidate": candidate})
                   if item.get("firstError"):
-                      retries.setdefault(key, []).append([now_ts, item["firstError"], bool(item.get("ok")), item.get("error")])
+                      retries.setdefault(key, []).append([now_ts, item["firstError"], bool(item.get("ok")), item.get("error"), item.get("route")])
                   if item.get("ok") and item.get("ms") is not None:
                       history.setdefault(key, []).append([now_ts, int(item["ms"])])
                   else:
@@ -413,15 +413,14 @@ jobs:
                   failed = [r for r in cn if r.get("firstError") or not r.get("ok")]
                   if failed:
                       print(f"- {origin} · {len(failed)}/{len(cn)} first failures, {sum(bool(r.get('ok')) for r in failed)} recovered, {sum(bool(r.get('ok')) and not r.get('firstError') for r in hk)}/{len(hk)} HK controls passed initially", file=report)
-              print("\n### Endpoint comparison (paired first attempts)\n", file=report)
-              for host in sorted({row["candidate"]["host"] for row in comparisons}):
-                  rows = [row for row in comparisons if row["candidate"]["host"] == host]
-                  print(f"- {host} · primary {sum(r['primary'] is not None for r in rows)}/{len(rows)}, candidate {sum(r['candidate']['ms'] is not None for r in rows)}/{len(rows)}", file=report)
-
-              for row in comparisons:
-                  candidate = row["candidate"]
-                  if row["time"] == now_ts and candidate.get("stage"):
-                      print(f"- {row['path'].split()[0]} · follow-up {candidate['stage']} · {candidate.get('detail')}", file=report)
+              print("\n### Regional DNS retry checks (24h)\n", file=report)
+              for key, events in sorted(retries.items()):
+                  checks = [e for e in events if len(e) > 4 and e[4]]
+                  if not checks:
+                      continue
+                  selected = [e for e in checks if e[4]["selected"]]
+                  blocked = sum(e[4]["addresses"] > 0 and not e[4]["reachable"] for e in checks)
+                  print(f"- {' / '.join(key.split())} · {len(checks)} checks, {blocked} with no TCP response, {sum(e[2] for e in selected)}/{len(selected)} selected-address retries recovered", file=report)
 
           json.dump(comparisons, open("comparisons.json", "w"), separators=(",", ":"))
           json.dump({k: v for k, v in retries.items() if v}, open("retries.json", "w"), separators=(",", ":"))

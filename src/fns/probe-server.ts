@@ -4,6 +4,7 @@ import { monitorEventLoopDelay } from 'node:perf_hooks'
 import diagnosticsChannel from 'node:diagnostics_channel'
 import { setDefaultResultOrder, lookup as dnsLookup } from 'node:dns'
 import { setDefaultAutoSelectFamilyAttemptTimeout, connect as netConnect } from 'node:net'
+import { Agent, get as httpsGet } from 'node:https'
 import { connect as tlsConnect } from 'node:tls'
 import { withCacheBuster, MIN_PLAUSIBLE_MS } from './measure-core'
 
@@ -636,10 +637,69 @@ function errorKind(err: unknown): 'timeout' | 'network' {
   return 'network'
 }
 
+// Use only the vendor's current regional DNS answers. Never persist addresses
+// or substitute another origin, service or hostname for a failed measurement.
+async function retryRoute(url: string) {
+  const host = new URL(url).hostname
+  const addresses = await new Promise<string[]>((resolve) => {
+    const timer = setTimeout(() => resolve([]), 1500)
+    dnsLookup(host, { family: 4, all: true }, (error, rows) => {
+      clearTimeout(timer)
+      resolve(error ? [] : [...new Set(rows.map((r) => r.address))].slice(0, 4))
+    })
+  })
+  const checks = await Promise.all(addresses.map((ip) => timedTcpConnect(ip, 443, 1800)))
+  const reachable = addresses.filter((_, i) => checks[i].ok)
+  return {
+    addresses: addresses.length,
+    reachable: reachable.length,
+    // Keep the regular transport unless DNS returned a mix of working and failing addresses.
+    selected: reachable.length < addresses.length ? reachable[0] : undefined,
+  }
+}
+
+function regionalGet(agent: Agent, address: string, url: string, timeoutMs: number): Promise<SelfSample> {
+  return new Promise((resolve, reject) => {
+    const target = new URL(withCacheBuster(url))
+    const start = performance.now()
+    const request = httpsGet(
+      target,
+      {
+        agent,
+        family: 4,
+        servername: target.hostname,
+        lookup: (_host, _opts, done) => done(null, address, 4),
+        headers: { 'user-agent': 'cloudping.me-probe' },
+      },
+      (response) => {
+        const ms = performance.now() - start
+        const redirect = response.statusCode && response.statusCode >= 300 && response.statusCode < 400 && response.headers.location
+        let bytes = 0
+        response.on('data', (chunk) => {
+          bytes += chunk.length
+          if (bytes >= MAX_BODY_BYTES) response.destroy()
+        })
+        response.once('error', reject)
+        response.once('end', () => (redirect ? reject(new Error('redirect')) : resolve({ ms })))
+        response.once('aborted', () => reject(new Error('incomplete response')))
+      }
+    )
+    const timer = setTimeout(() => request.destroy(Object.assign(new Error('timeout'), { name: 'AbortError' })), timeoutMs)
+    request.once('close', () => clearTimeout(timer))
+    request.once('error', reject)
+  })
+}
+
 async function pingTarget(
   url: string,
   timeoutMs: number,
-  opts?: { warmupCount?: number; sampleCount?: number; stopWarmupOnSuccess?: boolean; self?: boolean }
+  opts?: {
+    warmupCount?: number
+    sampleCount?: number
+    stopWarmupOnSuccess?: boolean
+    self?: boolean
+    get?: (url: string, timeoutMs: number) => Promise<SelfSample>
+  }
 ): Promise<{ ms: number; samples: number; raw: SelfSample[] } | { error: 'timeout' | 'network' }> {
   // Warmup/sample counts default to the full pool values but can be trimmed for
   // the serial near-cell re-measure pass: that pass runs after the pool, when
@@ -658,7 +718,7 @@ async function pingTarget(
     try {
       // First contact may cross the longest paths' cold-connect cost (~5.5s);
       // give only it the COLD_CONNECT budget, later requests keep timeoutMs.
-      await timedGet(url, i === 0 ? Math.max(timeoutMs, COLD_CONNECT_TIMEOUT_MS) : timeoutMs)
+      await (opts?.get ?? timedGet)(url, i === 0 ? Math.max(timeoutMs, COLD_CONNECT_TIMEOUT_MS) : timeoutMs)
       warmupOk++
       // A completed, drained response has already warmed DNS/TCP/TLS and the
       // target. Pool jobs need no second throwaway request after that success.
@@ -685,7 +745,7 @@ async function pingTarget(
   let lastError: 'timeout' | 'network' = warmupError
   for (let i = 0; i < sampleCount; i++) {
     try {
-      const { ms, newConn } = await timedGet(url, timeoutMs)
+      const { ms, newConn } = await (opts?.get ?? timedGet)(url, timeoutMs)
       // Drop implausibly-fast readings so a single artifact can't win min().
       // A warm same-region connection can genuinely respond in under 1 ms.
       if (opts?.self && ms > 0 && ms < MIN_PLAUSIBLE_MS) {
@@ -1183,8 +1243,15 @@ export async function runProbe(concurrency = 24, options: { reachabilityDiagnost
         if (Date.now() >= retryUntil) return
         const first = results[i]
         const job = jobs[i]
-        const timeout = job.provider === 'kakaocloud' ? 5000 : isChinaTarget(job.region.country, job.region.ping_url) ? CHINA_TIMEOUT_MS : DEFAULT_TIMEOUT_MS
-        const out = await pingTarget(job.region.ping_url, timeout, i === selfIndex ? { self: true } : { stopWarmupOnSuccess: true })
+        const url = job.region.ping_url
+        const inspect = job.provider === 'kakaocloud' || job.provider === 'ktcloud' || (job.provider === 'digitalocean' && job.region.key === 'ams3')
+        const route = inspect && i !== selfIndex ? await retryRoute(url).catch(() => undefined) : undefined
+        const address = route?.selected
+        const agent = address ? new Agent({ keepAlive: true, maxSockets: 1 }) : undefined
+        const get = agent && address ? (target: string, ms: number) => regionalGet(agent, address, target, ms) : undefined
+        const timeout = isChinaTarget(job.region.country, url) ? CHINA_TIMEOUT_MS : DEFAULT_TIMEOUT_MS
+        const out = await pingTarget(url, timeout, i === selfIndex ? { self: true } : { stopWarmupOnSuccess: true, get }).finally(() => agent?.destroy())
+        if (route) first.route = { addresses: route.addresses, reachable: route.reachable, selected: Boolean(address) }
         const { error: firstError, ...base } = first
         results[i] = 'error' in out ? { ...base, firstError, error: out.error } : { ...base, firstError, ok: true, ms: out.ms, samples: out.samples }
       }
@@ -1202,33 +1269,6 @@ export async function runProbe(concurrency = 24, options: { reachabilityDiagnost
           recovered: failed.filter((i) => results[i].ok).length,
         })
       )
-    }
-
-    // Compare paths on the same regional Object Storage host. Keep the
-    // diagnostic separate from latency, success counts and the retry budget.
-    const kakao = results.findIndex((r) => r.provider === 'kakaocloud' && r.region === 'kr-central-2')
-    if (kakao >= 0 && Date.now() < Date.parse('2026-12-31T00:00:00Z') && Date.now() - started < (origin.id.startsWith('azure-') ? 165000 : 220000)) {
-      const cell = results[kakao]
-      const url = new URL('/cloudping-probe', jobs[kakao].region.ping_url)
-      const candidate = await pingTarget(url.href, DEFAULT_TIMEOUT_MS, { stopWarmupOnSuccess: true })
-      cell.comparison = { host: url.host + url.pathname, ms: 'error' in candidate ? null : candidate.ms }
-      if (!cell.ok || cell.firstError) {
-        const diag = await diagnoseReachability(cell.provider, cell.region, url.href).catch(() => null)
-        if (diag) {
-          const stage = !diag.dnsOk ? 'dns' : !diag.synOk ? 'tcp' : !diag.tlsOk ? 'tls' : 'http'
-          const error = !diag.dnsOk ? diag.dnsError : !diag.synOk ? diag.synError : !diag.tlsOk ? diag.tlsError : null
-          cell.comparison.stage = stage
-          cell.comparison.detail = error
-          if (stage === 'http') {
-            try {
-              await timedGet(jobs[kakao].region.ping_url, DEFAULT_TIMEOUT_MS)
-              cell.comparison.detail = 'responded'
-            } catch (err) {
-              cell.comparison.detail = (err as { cause?: { code?: string } })?.cause?.code === 'ECONNRESET' ? 'connection_reset' : errorKind(err)
-            }
-          }
-        }
-      }
     }
 
     return {

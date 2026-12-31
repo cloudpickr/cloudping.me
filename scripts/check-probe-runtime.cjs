@@ -57,7 +57,10 @@ function load(source, data, fetchImpl = fetch, clock = performance) {
     if (!modules.has(filename)) modules.set(filename, compile(fs.readFileSync(filename, 'utf8'), filename))
     return modules.get(filename)
   }
-  const probe = compile(source + '\nexports.pingTarget = pingTarget;', path.resolve('src/fns/probe-server.ts'))
+  const probe = compile(
+    source + '\nexports.pingTarget = pingTarget; exports.retryRoute = retryRoute; exports.regionalGet = regionalGet;',
+    path.resolve('src/fns/probe-server.ts')
+  )
   return { ...probe, logs, timeouts, env, data: data || local(path.resolve('src/data/index.ts')) }
 }
 
@@ -228,10 +231,32 @@ async function main() {
     await checkSamples()
     await checkRound()
     await checkRound(true)
+    for (const [working, expected] of [
+      [[], undefined],
+      [['192.0.2.2'], '192.0.2.2'],
+      [['192.0.2.1', '192.0.2.2'], undefined],
+    ]) {
+      const simulated = load(
+        changed +
+          `
+        timedTcpConnect = async (ip) => ({ok: ${JSON.stringify(working)}.includes(ip)})
+      `,
+        {}
+      )
+      const saved = require('node:dns').lookup
+      try {
+        require('node:dns').lookup = (_host, _opts, done) => done(null, [{ address: '192.0.2.1' }, { address: '192.0.2.2' }])
+        const route = await simulated.retryRoute('https://storage.test/')
+        assert.equal(route.selected, expected)
+        assert.equal(route.reachable, working.length)
+      } finally {
+        require('node:dns').lookup = saved
+      }
+    }
     let calls = 0
     const region = { key: 'kr-central-2', country: 'KR', ping_url: 'https://storage.test/' }
     const kakao = load(
-      changed.replace('2026-12-31T00:00:00Z', '2000-01-01T00:00:00Z'),
+      changed.replace('await retryRoute(url)', 'await Promise.resolve({ addresses: 2, reachable: 0, selected: undefined })'),
       {
         getAllProviders: () => [{ key: 'kakaocloud' }],
         getAllCloudRegions: () => ({ kakaocloud: [region] }),
@@ -244,7 +269,7 @@ async function main() {
     )
     const round = await kakao.runProbe(4, { reachabilityDiagnostics: false })
     assert.equal(round.results[0].ok, true)
-    assert.deepEqual(kakao.timeouts, [7000, 3000, 100, 2000, 7000, 5000, 5000, 5000, 5000])
+    assert.deepEqual(kakao.timeouts, [7000, 3000, 100, 2000, 7000, 3000, 3000, 3000, 3000])
     console.log('PASS: warmup retry, 4/3 sample gate, timeout budgets, isolated passes, disabled skip, result order, and diagnostics opt-out')
   }
 }
